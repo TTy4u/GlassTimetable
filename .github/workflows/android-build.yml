@@ -1,0 +1,62 @@
+
+name: Build GlassTimetable APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract Android source
+        run: |
+          unzip -q GlassTimetable-v1-source.zip -d source
+          echo "Archive extracted"
+          find source -maxdepth 4 -type f | head -100
+
+      - name: Locate Gradle project
+        id: project
+        run: |
+          FILE=$(find source -name settings.gradle -o -name settings.gradle.kts | head -1)
+          if [ -n "$FILE" ]; then
+            echo "dir=$(dirname "$FILE")" >> "$GITHUB_OUTPUT"
+          else
+            FILE=$(find source -name build.gradle -o -name build.gradle.kts | head -1)
+            if [ -z "$FILE" ]; then
+              echo "Gradle project files not found"
+              exit 1
+            fi
+            echo "dir=$(dirname "$FILE")" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build APK
+        run: |
+          gradle -p "${{ steps.project.outputs.dir }}" assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlassTimetable-APK
+          path: source/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
