@@ -36,10 +36,11 @@ jobs:
             exit 1
           fi
 
-          sed -i -E 's#android:description="[^"]*"#android:description="@string/app_name"#' "$XML"
+          sed -i -E 's#[[:space:]]android:description="[^"]*"##g' "$XML"
 
-          if ! grep -Fq 'android:description="@string/app_name"' "$XML"; then
-            echo "Widget description repair failed"
+          if grep -Fq 'android:description=' "$XML"; then
+            echo "Widget description attribute was not removed"
+            cat "$XML"
             exit 1
           fi
 
