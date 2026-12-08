@@ -24,26 +24,36 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract Android source
+      - name: Extract source and fix widget metadata
+        shell: bash
         run: |
+          set -euo pipefail
           unzip -q GlassTimetable-v1-source.zip -d source
-          echo "Archive extracted"
-          find source -maxdepth 4 -type f | head -100
+
+          XML=$(find source -path '*/res/xml/schedule_widget_info.xml' -print -quit)
+          if [ -z "$XML" ]; then
+            echo "schedule_widget_info.xml not found"
+            exit 1
+          fi
+
+          sed -i -E 's#android:description="[^"]*"#android:description="@string/app_name"#' "$XML"
+
+          if ! grep -Fq 'android:description="@string/app_name"' "$XML"; then
+            echo "Widget description repair failed"
+            exit 1
+          fi
 
       - name: Locate Gradle project
         id: project
+        shell: bash
         run: |
-          FILE=$(find source -name settings.gradle -o -name settings.gradle.kts | head -1)
-          if [ -n "$FILE" ]; then
-            echo "dir=$(dirname "$FILE")" >> "$GITHUB_OUTPUT"
-          else
-            FILE=$(find source -name build.gradle -o -name build.gradle.kts | head -1)
-            if [ -z "$FILE" ]; then
-              echo "Gradle project files not found"
-              exit 1
-            fi
-            echo "dir=$(dirname "$FILE")" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          FILE=$(find source \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          if [ -z "$FILE" ]; then
+            echo "Gradle project files not found"
+            exit 1
           fi
+          echo "dir=$(dirname "$FILE")" >> "$GITHUB_OUTPUT"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -51,8 +61,7 @@ jobs:
           gradle-version: '8.10.2'
 
       - name: Build APK
-        run: |
-          gradle -p "${{ steps.project.outputs.dir }}" assembleDebug
+        run: gradle -p "${{ steps.project.outputs.dir }}" --no-daemon clean assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -60,3 +69,4 @@ jobs:
           name: GlassTimetable-APK
           path: source/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 7
