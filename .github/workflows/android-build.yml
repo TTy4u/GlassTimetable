@@ -30,6 +30,14 @@ jobs:
           echo "Archive extracted"
           find source -maxdepth 4 -type f | head -100
 
+          XML=$(find source -path '*/res/xml/schedule_widget_info.xml' -print -quit)
+          if [ -z "$XML" ]; then
+            echo "schedule_widget_info.xml not found"
+            exit 1
+          fi
+
+          sed -i 's|android:description="Школьное расписание и ближайшее событие"|android:description="@string/app_name"|' "$XML"
+
       - name: Locate Gradle project
         id: project
         run: |
