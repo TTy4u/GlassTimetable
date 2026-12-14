@@ -21,6 +21,15 @@ public final class AppStore {
     private AppStore() {}
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
+    public static int breakMinutes(Context context) {
+        return prefs(context).getInt("break_minutes", ScheduleData.BREAK_DURATION_MINUTES);
+    }
+
+    public static void setBreakMinutes(Context context, int minutes) {
+        if (minutes < 1 || minutes > 60) throw new IllegalArgumentException("break_minutes");
+        prefs(context).edit().putInt("break_minutes", minutes).apply();
+    }
+
     public static class Homework {
         public String id, subject, description;
         public long dueAt;
@@ -116,7 +125,21 @@ public final class AppStore {
 
     // Presets are date-scoped. Applying one replaces previous exceptions for that date only.
     public static void setDayMode(Context c, Date date, String mode) {
-        JSONObject all=exceptionMap(c);
+        setDayModeRange(c, date, date, mode);
+    }
+
+    public static void setDayModeRange(Context c, Date from, Date to, String mode) {
+        JSONObject all = exceptionMap(c);
+        java.util.Calendar cursor = java.util.Calendar.getInstance();
+        cursor.setTime(from);
+        while (!cursor.getTime().after(to)) {
+            applyMode(all, cursor.getTime(), mode);
+            cursor.add(java.util.Calendar.DATE, 1);
+        }
+        prefs(c).edit().putString(EXCEPTIONS, all.toString()).apply();
+    }
+
+    private static void applyMode(JSONObject all, Date date, String mode) {
         String k=key(date);
         if ("normal".equals(mode)) {
             all.remove(k);
@@ -148,7 +171,6 @@ public final class AppStore {
                 all.put(k,item);
             } catch(Exception ignored) {}
         }
-        prefs(c).edit().putString(EXCEPTIONS,all.toString()).apply();
     }
 
     public static boolean isTrainingOn(Context c, Date date, boolean morning) {

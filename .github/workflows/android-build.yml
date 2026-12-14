@@ -1,4 +1,3 @@
-
 name: Build GlassTimetable APK
 
 on:
@@ -6,6 +5,8 @@ on:
   push:
     branches:
       - main
+      - fix/oneui-widget
+  pull_request:
 
 permissions:
   contents: read
@@ -24,50 +25,33 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract source and fix widget metadata
-        shell: bash
-        run: |
-          set -euo pipefail
-          unzip -q GlassTimetable-v1-source.zip -d source
-
-          XML=$(find source -path '*/res/xml/schedule_widget_info.xml' -print -quit)
-          if [ -z "$XML" ]; then
-            echo "schedule_widget_info.xml not found"
-            exit 1
-          fi
-
-          sed -i -E 's#[[:space:]]android:description="[^"]*"##g' "$XML"
-
-          if grep -Fq 'android:description=' "$XML"; then
-            echo "Widget description attribute was not removed"
-            cat "$XML"
-            exit 1
-          fi
-
-      - name: Locate Gradle project
-        id: project
-        shell: bash
-        run: |
-          set -euo pipefail
-          FILE=$(find source \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
-          if [ -z "$FILE" ]; then
-            echo "Gradle project files not found"
-            exit 1
-          fi
-          echo "dir=$(dirname "$FILE")" >> "$GITHUB_OUTPUT"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
-      - name: Build APK
-        run: gradle -p "${{ steps.project.outputs.dir }}" --no-daemon clean assembleDebug
+      - name: Verify order of subjects and bell times
+        run: python3 scripts/verify_schedule.py
+
+      - name: Test widgets, lint and build APK from sources
+        run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
+
+      - name: Verify debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          unzip -tq "$apk"
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$tools" verify --verbose "$apk"
+          "$(dirname "$tools")/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
+          grep -F 'com.glasstimetable.app.ScheduleWidgetProvider' manifest.txt
+          grep -F 'android.appwidget.provider' manifest.txt
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: GlassTimetable-APK
-          path: source/**/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7

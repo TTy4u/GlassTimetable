@@ -10,6 +10,7 @@ import android.os.Build;
 
 public class HomeworkReminderReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
+        if (!context.getSystemService(NotificationManager.class).areNotificationsEnabled()) return;
         String title=intent.getStringExtra("title");
         String description=intent.getStringExtra("description");
         String id=intent.getStringExtra("id");

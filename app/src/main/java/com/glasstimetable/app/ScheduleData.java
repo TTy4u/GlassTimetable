@@ -89,8 +89,10 @@ public final class ScheduleData {
                 ? defaults
                 : AppStore.getSubjects(context, calendarDay, defaults);
 
+        int interval = context == null ? LESSON_INTERVAL_MINUTES
+                : LESSON_DURATION_MINUTES + AppStore.breakMinutes(context);
         for (int i = 0; i < day.length; i++) {
-            int lessonStart = FIRST_LESSON_START + i * LESSON_INTERVAL_MINUTES;
+            int lessonStart = FIRST_LESSON_START + i * interval;
             result.add(new Lesson(i + 1, day[i], lessonStart,
                     lessonStart + LESSON_DURATION_MINUTES));
         }

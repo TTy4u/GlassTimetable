@@ -9,6 +9,7 @@ import java.util.List;
 
 public class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
         ScheduleWidgetProvider.refreshAll(context);
         List<AppStore.Homework> tasks=AppStore.getHomework(context);
         AlarmManager am=(AlarmManager)context.getSystemService(Context.ALARM_SERVICE);

@@ -78,52 +78,66 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         for (int id : ids) updateOne(context, manager, id);
     }
 
-    private static boolean useWideLayout(AppWidgetManager manager, int id) {
-        Bundle options = manager.getAppWidgetOptions(id);
-        int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
-        int height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
-        if (width <= 0 || height <= 0) return false;
-        return width >= WIDE_MIN_WIDTH_DP && height >= WIDE_MIN_HEIGHT_DP;
+    static RemoteViews forHost(Context context, Calendar now, Bundle options, int id) {
+        // Let Android select the best fitting layout for the actual host size.
+        // The MIN_WIDTH and MIN_HEIGHT extras can describe different rotations.
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            java.util.Map<android.util.SizeF, RemoteViews> sizes = new java.util.LinkedHashMap<>();
+            sizes.put(new android.util.SizeF(110, 56), render(context, now, false, id));
+            sizes.put(new android.util.SizeF(WIDE_MIN_WIDTH_DP, WIDE_MIN_HEIGHT_DP),
+                    render(context, now, true, id));
+            return new RemoteViews(sizes);
+        }
+        boolean portrait = context.getResources().getConfiguration().orientation
+                != android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        int width = options.getInt(portrait ? AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH
+                : AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH);
+        int height = options.getInt(portrait ? AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
+                : AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
+        return render(context, now, width >= WIDE_MIN_WIDTH_DP && height >= WIDE_MIN_HEIGHT_DP, id);
     }
 
     private static void updateOne(Context context, AppWidgetManager manager, int id) {
         try {
             updateOneInternal(context, manager, id);
         } catch (RuntimeException error) {
-            android.util.Log.e(TAG, "Full widget update failed; rendering safe compact fallback", error);
+            android.util.Log.e(TAG, "Full widget update failed; using initial layout", error);
             try {
-                RemoteViews fallback = new RemoteViews(context.getPackageName(), R.layout.schedule_widget_compact);
-                fallback.setTextViewText(R.id.widget_header_label, "Расписание");
-                fallback.setTextViewText(R.id.widget_day, new SimpleDateFormat("EEE, d MMM", new Locale("ru", "RU")).format(new Date()));
-                fallback.setTextViewText(R.id.widget_status_label, "ВИДЖЕТ ЗАПУЩЕН");
-                fallback.setTextViewText(R.id.widget_title, "Открой приложение");
-                fallback.setTextViewText(R.id.widget_subtitle, "Обновляем расписание");
-                fallback.setTextViewText(R.id.widget_next, "Нажми, чтобы открыть Glass Timetable");
-                fallback.setViewVisibility(R.id.widget_countdown, View.GONE);
+                RemoteViews fallback = new RemoteViews(context.getPackageName(), R.layout.widget_initial);
+                fallback.setTextViewText(R.id.widget_root, context.getString(R.string.widget_retry));
                 Intent open = new Intent(context, MainActivity.class);
                 PendingIntent click = PendingIntent.getActivity(context, id, open,
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 fallback.setOnClickPendingIntent(R.id.widget_root, click);
                 manager.updateAppWidget(id, fallback);
             } catch (RuntimeException fallbackError) {
-                android.util.Log.e(TAG, "Compact widget fallback also failed", fallbackError);
+                android.util.Log.e(TAG, "Widget fallback also failed", fallbackError);
             }
         }
     }
 
     private static void updateOneInternal(Context context, AppWidgetManager manager, int id) {
+        Calendar now = Calendar.getInstance();
+        RemoteViews views = forHost(context, now, manager.getAppWidgetOptions(id), id);
+        manager.updateAppWidget(id, views);
+        try {
+            scheduleNextBoundary(context, now);
+        } catch (RuntimeException error) {
+            android.util.Log.e(TAG, "Unable to schedule refresh", error);
+        }
+    }
+
+    static RemoteViews render(Context context, Calendar now, boolean wide, int id) {
         AppStore.ensureCanonicalSchedule(context);
-        boolean wide = useWideLayout(manager, id);
         int layout = wide ? R.layout.schedule_widget : R.layout.schedule_widget_compact;
         RemoteViews views = new RemoteViews(context.getPackageName(), layout);
 
-        Calendar now = Calendar.getInstance();
         Date date = now.getTime();
         int day = now.get(Calendar.DAY_OF_WEEK);
         int nowSeconds = now.get(Calendar.HOUR_OF_DAY) * 3600
                 + now.get(Calendar.MINUTE) * 60 + now.get(Calendar.SECOND);
         Locale russian = new Locale("ru", "RU");
-        String dateText = new SimpleDateFormat("EEEE, d MMMM", russian)
+        String dateText = new SimpleDateFormat("EEE, d MMM", russian)
                 .format(date);
         views.setTextViewText(R.id.widget_header_label, "Расписание");
         views.setTextViewText(R.id.widget_day, dateText);
@@ -135,15 +149,18 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         WidgetState state = buildState(context, date, day, nowSeconds, lessons);
 
         views.setTextViewText(R.id.widget_status_label, state.status);
-        views.setTextViewText(R.id.widget_title, state.title);
+        String title = state.title;
+        if (!wide && title.endsWith(" тренировка")) title = "Тренировка";
+        views.setTextViewText(R.id.widget_title, title);
         views.setTextViewText(R.id.widget_subtitle, state.detail);
-        views.setTextViewText(R.id.widget_next, state.next);
+        views.setTextViewText(R.id.widget_next, wide ? state.next : state.next.replace("Отдых и восстановление", "Отдых"));
 
         if (state.countdownSeconds > 0) {
-            long base = SystemClock.elapsedRealtime() + state.countdownSeconds * 1000L;
+            long base = SystemClock.elapsedRealtime() + state.countdownSeconds * 1000L
+                    - now.get(Calendar.MILLISECOND);
             views.setViewVisibility(R.id.widget_countdown, View.VISIBLE);
             views.setChronometer(R.id.widget_countdown, base,
-                    state.countdownPrefix + " %s", true);
+                    wide ? state.countdownPrefix + " %s" : "%s", true);
             views.setChronometerCountDown(R.id.widget_countdown, true);
         } else {
             views.setViewVisibility(R.id.widget_countdown, View.GONE);
@@ -152,54 +169,57 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         if (wide) updateLessonRows(views, lessons, state.focusLessonNumber);
 
         Intent open = new Intent(context, MainActivity.class);
-        PendingIntent pending = PendingIntent.getActivity(context, 0, open,
+        PendingIntent pending = PendingIntent.getActivity(context, id, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         views.setOnClickPendingIntent(R.id.widget_root, pending);
-        manager.updateAppWidget(id, views);
-        scheduleNextBoundary(context, date, day, nowSeconds, schoolOn, lessons);
+        return views;
+    }
+
+    private static PendingIntent refreshIntent(Context context, int flags) {
+        Intent intent = new Intent(context, ScheduleWidgetProvider.class).setAction(ACTION_REFRESH);
+        return PendingIntent.getBroadcast(context, 7129, intent, flags | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    @Override public void onDisabled(Context context) {
+        PendingIntent pending = refreshIntent(context, PendingIntent.FLAG_NO_CREATE);
+        if (pending != null) {
+            context.getSystemService(AlarmManager.class).cancel(pending);
+            pending.cancel();
+        }
     }
 
     /** Schedule one lightweight refresh at the next timetable transition. The
      * Chronometer itself counts smoothly; this refresh swaps the title/status
      * when a workout or lesson actually starts or ends. */
-    private static void scheduleNextBoundary(Context context, Date date, int day,
-                                             int nowSeconds, boolean schoolOn,
-                                             List<ScheduleData.Lesson> lessons) {
-        boolean morningOn = AppStore.isTrainingOn(context, date, true);
-        boolean eveningOn = AppStore.isTrainingOn(context, date, false);
-        int eveningStart = day == Calendar.FRIDAY ? 15 * 60 : 14 * 60;
-        int eveningEnd = day == Calendar.FRIDAY ? 18 * 60 : 17 * 60;
-        int nextSeconds = Integer.MAX_VALUE;
-
-        if (morningOn) {
-            if (nowSeconds < 7 * 3600) nextSeconds = Math.min(nextSeconds, 7 * 3600);
-            if (nowSeconds < 9 * 3600) nextSeconds = Math.min(nextSeconds, 9 * 3600);
+    private static void scheduleNextBoundary(Context context, Calendar now) {
+        Date date = now.getTime();
+        int day = now.get(Calendar.DAY_OF_WEEK);
+        int minutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        int next = 24 * 60;
+        if (AppStore.isTrainingOn(context, date, true)) {
+            if (minutes < 7 * 60) next = 7 * 60;
+            else if (minutes < 9 * 60) next = 9 * 60;
         }
-        if (schoolOn) {
-            for (ScheduleData.Lesson lesson : lessons) {
-                int start = lesson.start * 60;
-                int end = lesson.end * 60;
-                if (start > nowSeconds) nextSeconds = Math.min(nextSeconds, start);
-                if (end > nowSeconds) nextSeconds = Math.min(nextSeconds, end);
+        if (AppStore.isSchoolOn(context, date)) {
+            for (ScheduleData.Lesson lesson : ScheduleData.lessons(context, day)) {
+                if (minutes < lesson.start) next = Math.min(next, lesson.start);
+                if (minutes < lesson.end) next = Math.min(next, lesson.end);
             }
         }
-        if (eveningOn) {
-            if (eveningStart * 60 > nowSeconds) nextSeconds = Math.min(nextSeconds, eveningStart * 60);
-            if (eveningEnd * 60 > nowSeconds) nextSeconds = Math.min(nextSeconds, eveningEnd * 60);
+        if (AppStore.isTrainingOn(context, date, false)) {
+            int start = day == Calendar.FRIDAY ? 15 * 60 : 14 * 60;
+            if (minutes < start) next = Math.min(next, start);
+            else if (minutes < start + 180) next = Math.min(next, start + 180);
         }
-
-        Intent refresh = new Intent(context, ScheduleWidgetProvider.class).setAction(ACTION_REFRESH);
-        PendingIntent pending = PendingIntent.getBroadcast(context, 7129, refresh,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (nextSeconds == Integer.MAX_VALUE) {
-            alarms.cancel(pending);
-            pending.cancel();
-            return;
-        }
-        long triggerAt = System.currentTimeMillis() + Math.max(1000L,
-                (nextSeconds - nowSeconds) * 1000L);
-        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending);
+        Calendar trigger = (Calendar) now.clone();
+        if (next == 1440) trigger.add(Calendar.DATE, 1);
+        trigger.set(Calendar.HOUR_OF_DAY, next / 60 % 24);
+        trigger.set(Calendar.MINUTE, next % 60);
+        trigger.set(Calendar.SECOND, 0);
+        trigger.set(Calendar.MILLISECOND, 0);
+        context.getSystemService(AlarmManager.class).setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP, trigger.getTimeInMillis(),
+                refreshIntent(context, PendingIntent.FLAG_UPDATE_CURRENT));
     }
 
     private static WidgetState buildState(Context context, Date date, int day,
@@ -227,7 +247,7 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
             state.detail = "07:00–09:00";
             state.countdownSeconds = 7 * 3600L - nowSeconds;
             state.countdownPrefix = "Через";
-            state.next = lessons.isEmpty() ? "ДАЛЬШЕ · Свободное время"
+            state.next = lessons.isEmpty() ? (eveningOn ? "ДАЛЬШЕ · Тренировка · " + ScheduleData.format(eveningStart) : "ДАЛЬШЕ · Свободное время")
                     : "ДАЛЬШЕ · Школа · " + ScheduleData.format(lessons.get(0).start);
             return state;
         }
@@ -238,7 +258,7 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
             state.detail = "07:00–09:00";
             state.countdownSeconds = 9 * 3600L - nowSeconds;
             state.countdownPrefix = "До конца";
-            state.next = lessons.isEmpty() ? "ДАЛЬШЕ · Отдых" : "ДАЛЬШЕ · Школа · 09:25";
+            state.next = lessons.isEmpty() ? (eveningOn ? "ДАЛЬШЕ · Тренировка · " + ScheduleData.format(eveningStart) : "ДАЛЬШЕ · Отдых") : "ДАЛЬШЕ · Школа · 09:25";
             return state;
         }
 
@@ -305,7 +325,7 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
             state.detail = ScheduleData.format(eveningStart) + "–" + ScheduleData.format(eveningEnd);
             state.countdownSeconds = eveningStart * 60L - nowSeconds;
             state.countdownPrefix = "До тренировки";
-            state.next = "ДАЛЬШЕ · Вечерняя тренировка";
+            state.next = "ПОСЛЕ · Отдых";
             return state;
         }
 
