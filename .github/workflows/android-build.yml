@@ -14,6 +14,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2
 
     steps:
       - name: Checkout repository
@@ -34,8 +36,6 @@ jobs:
         run: python3 scripts/verify_schedule.py
 
       - name: Test widgets, lint and build APK from sources
-        env:
-          MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2
         run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
 
       - name: Verify debug APK
@@ -55,5 +55,26 @@ jobs:
         with:
           name: GlassTimetable-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Build and verify Preview APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon assembleDebug -PsideBySide
+          cp app/build/outputs/apk/debug/app-debug.apk GlassTimetable-preview.apk
+          unzip -tq GlassTimetable-preview.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$tools" verify --verbose GlassTimetable-preview.apk
+          "$(dirname "$tools")/aapt" dump badging GlassTimetable-preview.apk > preview-badging.txt
+          grep -F "package: name='com.glasstimetable.app.preview'" preview-badging.txt
+          grep -F "provides-component:'app-widget'" preview-badging.txt
+
+      - name: Upload Preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlassTimetable-Preview
+          path: GlassTimetable-preview.apk
           if-no-files-found: error
           retention-days: 7
