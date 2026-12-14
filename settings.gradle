@@ -1,4 +1,14 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        def centralMirror = providers.environmentVariable('MAVEN_CENTRAL_MIRROR').orNull
+        if (centralMirror) {
+            maven { url = uri(centralMirror) }
+        }
+        mavenCentral()
+    }
+}
 rootProject.name = 'GlassTimetable'
 include ':app'

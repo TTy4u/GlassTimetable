@@ -22,7 +22,9 @@ android {
 android.testOptions.unitTests {
     includeAndroidResources = true
     all {
-        systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+        systemProperty 'robolectric.dependency.repo.url',
+                providers.environmentVariable('MAVEN_CENTRAL_MIRROR')
+                        .getOrElse('https://repo.maven.apache.org/maven2')
     }
 }
 dependencies {
