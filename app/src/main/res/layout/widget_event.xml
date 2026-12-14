@@ -1,0 +1,56 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_event"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:paddingHorizontal="6dp"
+    android:paddingTop="5dp"
+    android:paddingBottom="8dp">
+    <ImageView
+        android:id="@+id/widget_icon"
+        android:layout_width="62dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:scaleType="fitCenter"
+        android:paddingVertical="2dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_widget_history" />
+    <TextView
+        android:id="@+id/widget_status_label"
+        style="@style/WidgetText.Accent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="@string/widget_now" />
+    <TextView
+        android:id="@+id/widget_title"
+        style="@style/WidgetText.Title"
+        android:layout_width="match_parent"
+        android:layout_height="22dp"
+        android:gravity="center"
+        android:text="@string/widget_history" />
+    <TextView
+        android:id="@+id/widget_subtitle"
+        style="@style/WidgetText.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="@string/widget_first_time" />
+    <Chronometer
+        android:id="@+id/widget_countdown"
+        style="@style/WidgetText.Accent"
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:layout_marginTop="5dp"
+        android:background="@drawable/widget_timer"
+        android:gravity="center"
+        android:fontFeatureSettings="tnum"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="9sp"
+        android:autoSizeMaxTextSize="14sp"
+        android:paddingHorizontal="5dp"
+        android:visibility="gone" />
+    <include layout="@layout/widget_next" />
+</LinearLayout>

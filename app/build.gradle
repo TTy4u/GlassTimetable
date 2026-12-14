@@ -8,11 +8,11 @@ android {
         applicationId 'com.glasstimetable.app'
         minSdk 26
         targetSdk 34
-        versionCode 6
-        versionName '1.3.0'
+        versionCode 7
+        versionName '1.4.0'
         if (project.hasProperty('sideBySide')) {
-            applicationIdSuffix '.preview'
-            manifestPlaceholders = [appLabel: 'Glass Timetable 1.3']
+            applicationIdSuffix '.preview.v14'
+            manifestPlaceholders = [appLabel: 'Glass Timetable 1.4']
         } else {
             manifestPlaceholders = [appLabel: '@string/app_name']
         }

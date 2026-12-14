@@ -3,109 +3,68 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:paddingStart="9dp"
-    android:paddingTop="6dp"
-    android:paddingEnd="9dp"
-    android:paddingBottom="6dp"
-    android:background="@drawable/widget_bg">
-
+    android:gravity="center"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="4dp"
+    android:background="@drawable/widget_small_bg">
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="12dp"
+        android:layout_height="11dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
         <TextView
-            android:includeFontPadding="false"
-            android:id="@+id/widget_header_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Расписание"
-            android:textColor="#F3F3F3"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-        <TextView
-            android:includeFontPadding="false"
-            android:id="@+id/widget_day"
+            android:id="@+id/widget_status_label"
+            style="@style/WidgetText.Accent"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:gravity="end"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:text="ПН"
-            android:textColor="#92969A"
-            android:textSize="8sp" />
+            android:textSize="9sp"
+            android:text="@string/widget_now" />
+        <Chronometer
+            android:id="@+id/widget_countdown"
+            style="@style/WidgetText.Accent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFeatureSettings="tnum"
+            android:visibility="gone" />
     </LinearLayout>
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:gravity="center_vertical"
         android:orientation="horizontal">
+        <ImageView
+            android:id="@+id/widget_icon"
+            android:layout_width="21dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_widget_history" />
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical">
             <TextView
-                android:includeFontPadding="false"
-                android:id="@+id/widget_status_label"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:text="СЛЕДУЮЩИЙ УРОК"
-                android:textColor="#39CD72"
-                android:textSize="7sp"
-                android:textStyle="bold" />
-            <TextView
-                android:includeFontPadding="false"
                 android:id="@+id/widget_title"
+                style="@style/WidgetText.Title"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:text="История"
-                android:textColor="#F5F5F5"
-                android:textSize="13sp"
-                android:autoSizeTextType="uniform"
-                android:autoSizeMinTextSize="9sp"
-                android:autoSizeMaxTextSize="13sp"
-                android:textStyle="bold" />
+                android:layout_height="14dp"
+                android:autoSizeMaxTextSize="15sp"
+                android:autoSizeMinTextSize="8sp"
+                android:text="@string/widget_history" />
             <TextView
-                android:includeFontPadding="false"
                 android:id="@+id/widget_subtitle"
+                style="@style/WidgetText.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:text="09:25–10:05"
-                android:textColor="#A6A9AC"
-                android:textSize="8sp" />
+                android:textSize="8sp"
+                android:text="@string/widget_first_time" />
         </LinearLayout>
-        <Chronometer
-            android:id="@+id/widget_countdown"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
-            android:singleLine="true"
-            android:gravity="end|center_vertical"
-            android:textColor="#39CD72"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
     </LinearLayout>
-
-    <TextView
-        android:includeFontPadding="false"
-        android:id="@+id/widget_next"
+    <include layout="@layout/widget_next"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:text="ДАЛЬШЕ · Русский язык · 10:20"
-        android:textColor="#B7BABD"
-        android:textSize="8sp" />
+        android:layout_height="12dp"
+        android:layout_marginTop="0dp" />
 </LinearLayout>

@@ -3,50 +3,43 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="horizontal"
-    android:gravity="center_vertical"
-    android:padding="10dp"
+    android:padding="9dp"
     android:background="@drawable/widget_bg">
 
     <LinearLayout
+        android:id="@+id/widget_agenda"
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="1.08"
+        android:layout_weight="1.15"
+        android:layout_marginEnd="8dp"
         android:orientation="vertical">
-
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="20dp"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="4dp"
             android:orientation="horizontal"
             android:gravity="center_vertical">
             <TextView
                 android:id="@+id/widget_header_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Расписание"
-                android:textColor="#F4F4F4"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-            <TextView
-                android:id="@+id/widget_day"
+                style="@style/WidgetText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:gravity="end"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:text="Вторник, 9 декабря"
-                android:textColor="#92969A"
-                android:textSize="9sp" />
+                android:textSize="13sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widget_day"
+                style="@style/WidgetText.Secondary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
         </LinearLayout>
-
         <LinearLayout
             android:id="@+id/widget_lesson_list"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:orientation="vertical"
-            android:gravity="center_vertical"
-            android:paddingTop="3dp">
+            android:orientation="vertical">
             <include layout="@layout/widget_lesson_row_1" />
             <include layout="@layout/widget_lesson_row_2" />
             <include layout="@layout/widget_lesson_row_3" />
@@ -54,81 +47,19 @@
             <include layout="@layout/widget_lesson_row_5" />
             <include layout="@layout/widget_lesson_row_6" />
         </LinearLayout>
+        <TextView
+            android:id="@+id/widget_empty"
+            style="@style/WidgetText.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:maxLines="3"
+            android:textSize="14sp"
+            android:visibility="gone" />
     </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="1dp"
-        android:layout_height="match_parent"
-        android:layout_marginStart="10dp"
-        android:layout_marginEnd="10dp"
-        android:background="#20FFFFFF" />
-
-    <LinearLayout
+    <include layout="@layout/widget_event"
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="0.92"
-        android:orientation="vertical"
-        android:gravity="center_vertical"
-        android:paddingStart="2dp">
-
-        <TextView
-            android:id="@+id/widget_status_label"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:text="СЛЕДУЮЩИЙ УРОК"
-            android:textColor="#39CD72"
-            android:textSize="9sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.04" />
-
-        <TextView
-            android:id="@+id/widget_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
-            android:maxLines="2"
-            android:ellipsize="end"
-            android:text="Русский язык"
-            android:textColor="#F5F5F5"
-            android:textSize="19sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_subtitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:text="Урок 1 · 09:25–10:05"
-            android:textColor="#A6A9AC"
-            android:textSize="9sp" />
-
-        <Chronometer
-            android:id="@+id/widget_countdown"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textColor="#39CD72"
-            android:textSize="18sp"
-            android:maxLines="1"
-            android:autoSizeTextType="uniform"
-            android:autoSizeMinTextSize="10sp"
-            android:autoSizeMaxTextSize="18sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/widget_next"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
-            android:maxLines="2"
-            android:ellipsize="end"
-            android:text="ДАЛЬШЕ · Физика · 10:20"
-            android:textColor="#B7BABD"
-            android:textSize="9sp" />
-    </LinearLayout>
+        android:layout_weight="1" />
 </LinearLayout>

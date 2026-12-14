@@ -3,4 +3,8 @@
     <string name="widget_description">Расписание на сегодня и ближайший урок</string>
     <string name="widget_loading">Обновляем расписание…</string>
     <string name="widget_retry">Открыть расписание</string>
+    <string name="widget_now">Сейчас · 1-й урок</string>
+    <string name="widget_history">История</string>
+    <string name="widget_first_time">09:25–10:05</string>
+    <string name="widget_next_example">Русский язык · 10:20</string>
 </resources>

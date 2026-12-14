@@ -37,7 +37,7 @@ public class InflateTest {
     }
 
     private View render(Calendar now, boolean wide) {
-        RemoteViews views = ScheduleWidgetProvider.render(context, now, wide, 24);
+        RemoteViews views = ScheduleWidgetProvider.render(context, now, wide ? ScheduleWidgetProvider.Size.WIDE : ScheduleWidgetProvider.Size.SMALL, 24);
         View root = views.apply(context, new FrameLayout(context));
         views.reapply(context, root);
         assertTrue(root.hasOnClickListeners());
@@ -136,5 +136,40 @@ public class InflateTest {
         AppStore.toggleHomework(context, id);
         receiver.onReceive(context, reminder);
         assertEquals(0, manager.getActiveNotifications().length);
+    }
+
+    @Test public void allSubjectsHaveDistinctIcons() {
+        java.util.Set<Integer> icons = new java.util.HashSet<>();
+        for (int day = MONDAY; day <= SATURDAY; day++) {
+            for (String subject : ScheduleData.defaultSubjects(day)) {
+                int icon = ScheduleWidgetProvider.subjectIcon(subject);
+                assertNotEquals(R.drawable.ic_widget_lesson, icon);
+                assertNotNull(context.getDrawable(icon));
+                icons.add(icon);
+            }
+        }
+        assertEquals(14, icons.size());
+        assertEquals(R.drawable.ic_widget_history, ScheduleWidgetProvider.subjectIcon("История"));
+        assertEquals(R.drawable.ic_widget_chemistry, ScheduleWidgetProvider.subjectIcon("Химия"));
+        assertEquals(R.drawable.ic_widget_lesson, ScheduleWidgetProvider.subjectIcon("Свой предмет"));
+    }
+
+    @Test public void iconChangesOnSameWidgetAndRowsResetOnSunday() {
+        for (ScheduleWidgetProvider.Size size : ScheduleWidgetProvider.Size.values()) {
+            RemoteViews first = ScheduleWidgetProvider.render(context, at(14,9,30), size, 12);
+            View root = first.apply(context, new FrameLayout(context));
+            android.widget.ImageView icon = root.findViewById(R.id.widget_icon);
+            assertNotNull(icon.getDrawable());
+            android.graphics.drawable.Drawable book = icon.getDrawable();
+            ScheduleWidgetProvider.render(context, at(14,13,10), size, 12).reapply(context, root);
+            assertEquals("Химия", text(root, R.id.widget_title));
+            assertNotSame(book, icon.getDrawable());
+            ScheduleWidgetProvider.render(context, at(20,13,10), size, 12).reapply(context, root);
+            assertEquals("День отдыха", text(root, R.id.widget_title));
+            if (root.findViewById(R.id.widget_lesson_list) != null) {
+                assertEquals(View.GONE, root.findViewById(R.id.widget_lesson_list).getVisibility());
+                assertEquals(View.VISIBLE, root.findViewById(R.id.widget_empty).getVisibility());
+            }
+        }
     }
 }

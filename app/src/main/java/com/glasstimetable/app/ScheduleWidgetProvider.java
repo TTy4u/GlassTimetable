@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -36,6 +37,11 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
             R.id.widget_lesson_time_3, R.id.widget_lesson_time_4,
             R.id.widget_lesson_time_5, R.id.widget_lesson_time_6
     };
+    private static final int[] ICON_IDS = {
+            R.id.widget_lesson_icon_1, R.id.widget_lesson_icon_2,
+            R.id.widget_lesson_icon_3, R.id.widget_lesson_icon_4,
+            R.id.widget_lesson_icon_5, R.id.widget_lesson_icon_6
+    };
     private static final int[] SUBJECT_IDS = {
             R.id.widget_lesson_subject_1, R.id.widget_lesson_subject_2,
             R.id.widget_lesson_subject_3, R.id.widget_lesson_subject_4,
@@ -43,13 +49,20 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
     };
 
     private static final class WidgetState {
-        String status = "РАСПИСАНИЕ";
+        String status = "Расписание";
         String title = "Свободный день";
         String detail = "Сегодня нет уроков";
-        String next = "ДАЛЬШЕ · Отдых";
+        String next = "Отдых";
         String countdownPrefix = "";
         long countdownSeconds = 0;
+        long countdownBase;
         int focusLessonNumber = -1;
+        int icon = R.drawable.ic_widget_rest;
+        List<ScheduleData.Lesson> lessons;
+        String date;
+        String weekday;
+        String shortDate;
+        boolean upcoming;
     }
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
@@ -79,13 +92,17 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
     }
 
     static RemoteViews forHost(Context context, Calendar now, Bundle options, int id) {
+        WidgetState state = today(context, now);
         // Let Android select the best fitting layout for the actual host size.
         // The MIN_WIDTH and MIN_HEIGHT extras can describe different rotations.
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             java.util.Map<android.util.SizeF, RemoteViews> sizes = new java.util.LinkedHashMap<>();
-            sizes.put(new android.util.SizeF(110, 56), render(context, now, false, id));
+            sizes.put(new android.util.SizeF(110, 56), bind(context, state, Size.SMALL, id));
+            sizes.put(new android.util.SizeF(156, 72), bind(context, state, Size.STRIP, id));
+            sizes.put(new android.util.SizeF(126, 124), bind(context, state, Size.CARD, id));
             sizes.put(new android.util.SizeF(WIDE_MIN_WIDTH_DP, WIDE_MIN_HEIGHT_DP),
-                    render(context, now, true, id));
+                    bind(context, state, Size.WIDE, id));
+            sizes.put(new android.util.SizeF(330, 200), bind(context, state, Size.LARGE, id));
             return new RemoteViews(sizes);
         }
         boolean portrait = context.getResources().getConfiguration().orientation
@@ -94,7 +111,11 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
                 : AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH);
         int height = options.getInt(portrait ? AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
                 : AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
-        return render(context, now, width >= WIDE_MIN_WIDTH_DP && height >= WIDE_MIN_HEIGHT_DP, id);
+        Size size = Size.SMALL;
+        if (width >= WIDE_MIN_WIDTH_DP && height >= WIDE_MIN_HEIGHT_DP) size = Size.WIDE;
+        else if (width >= 126 && height >= 124) size = Size.CARD;
+        else if (width >= 156 && height >= 72) size = Size.STRIP;
+        return bind(context, state, size, id);
     }
 
     private static void updateOne(Context context, AppWidgetManager manager, int id) {
@@ -127,52 +148,125 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    static RemoteViews render(Context context, Calendar now, boolean wide, int id) {
-        AppStore.ensureCanonicalSchedule(context);
-        int layout = wide ? R.layout.schedule_widget : R.layout.schedule_widget_compact;
-        RemoteViews views = new RemoteViews(context.getPackageName(), layout);
+    enum Size {
+        SMALL(R.layout.schedule_widget_compact),
+        STRIP(R.layout.schedule_widget_compact),
+        CARD(R.layout.schedule_widget_card),
+        WIDE(R.layout.schedule_widget),
+        LARGE(R.layout.schedule_widget);
 
+        final int layout;
+
+        Size(int layout) {
+            this.layout = layout;
+        }
+    }
+
+    static RemoteViews render(Context context, Calendar now, Size size, int id) {
+        return bind(context, today(context, now), size, id);
+    }
+
+    private static WidgetState today(Context context, Calendar now) {
+        AppStore.ensureCanonicalSchedule(context);
         Date date = now.getTime();
         int day = now.get(Calendar.DAY_OF_WEEK);
         int nowSeconds = now.get(Calendar.HOUR_OF_DAY) * 3600
                 + now.get(Calendar.MINUTE) * 60 + now.get(Calendar.SECOND);
         Locale russian = new Locale("ru", "RU");
-        String dateText = new SimpleDateFormat("EEE, d MMM", russian)
-                .format(date);
-        views.setTextViewText(R.id.widget_header_label, "Расписание");
-        views.setTextViewText(R.id.widget_day, dateText);
-
         boolean schoolOn = AppStore.isSchoolOn(context, date);
         List<ScheduleData.Lesson> lessons = schoolOn
                 ? ScheduleData.lessons(context, day)
                 : Collections.<ScheduleData.Lesson>emptyList();
         WidgetState state = buildState(context, date, day, nowSeconds, lessons);
 
-        views.setTextViewText(R.id.widget_status_label, state.status);
+        state.date = new SimpleDateFormat("d MMM", russian).format(date);
+        state.weekday = ScheduleData.dayName(day);
+        state.shortDate = ScheduleData.shortDayName(day) + ", " + now.get(Calendar.DATE);
+        state.lessons = lessons;
+        state.countdownBase = SystemClock.elapsedRealtime() + state.countdownSeconds * 1000L
+                - now.get(Calendar.MILLISECOND);
+        return state;
+    }
+
+    private static RemoteViews bind(Context context, WidgetState state, Size size, int id) {
+        RemoteViews views = new RemoteViews(context.getPackageName(), size.layout);
+        boolean wide = size == Size.WIDE || size == Size.LARGE;
+        boolean small = size == Size.SMALL || size == Size.STRIP;
         String title = state.title;
-        if (!wide && title.endsWith(" тренировка")) title = "Тренировка";
+        if (!wide && state.icon == R.drawable.ic_widget_training) title = "Тренировка";
+        views.setImageViewResource(R.id.widget_icon, state.icon);
+        String status = state.status;
+        if (small && state.focusLessonNumber > 0) {
+            status = state.upcoming ? "Далее" : "Сейчас";
+        }
+        if ((size == Size.CARD || size == Size.STRIP) && state.focusLessonNumber > 0) {
+            status = state.shortDate + "  ·  " + (state.upcoming ? "Далее" : "Сейчас");
+        }
+        views.setTextViewText(R.id.widget_status_label, status);
         views.setTextViewText(R.id.widget_title, title);
         views.setTextViewText(R.id.widget_subtitle, state.detail);
-        views.setTextViewText(R.id.widget_next, wide ? state.next : state.next.replace("Отдых и восстановление", "Отдых"));
-
+        String next = state.next;
+        if (size == Size.SMALL) {
+            int separator = next.lastIndexOf(" · ");
+            if (separator > 0) next = next.substring(0, separator);
+        }
+        views.setTextViewText(R.id.widget_next, next);
+        views.setContentDescription(R.id.widget_next, "Далее " + state.next);
         if (state.countdownSeconds > 0) {
-            long base = SystemClock.elapsedRealtime() + state.countdownSeconds * 1000L
-                    - now.get(Calendar.MILLISECOND);
             views.setViewVisibility(R.id.widget_countdown, View.VISIBLE);
-            views.setChronometer(R.id.widget_countdown, base,
-                    wide ? state.countdownPrefix + " %s" : "%s", true);
+            views.setChronometer(R.id.widget_countdown, state.countdownBase,
+                    small ? "%s" : state.countdownPrefix + " %s", true);
             views.setChronometerCountDown(R.id.widget_countdown, true);
         } else {
             views.setViewVisibility(R.id.widget_countdown, View.GONE);
         }
 
-        if (wide) updateLessonRows(views, lessons, state.focusLessonNumber);
+        if (wide) {
+            views.setInt(R.id.widget_event, "setBackgroundResource", R.drawable.widget_focus);
+            views.setTextViewText(R.id.widget_header_label, state.weekday);
+            views.setTextViewText(R.id.widget_day, state.date);
+            boolean empty = state.lessons.isEmpty();
+            views.setViewVisibility(R.id.widget_lesson_list, empty ? View.GONE : View.VISIBLE);
+            views.setViewVisibility(R.id.widget_empty, empty ? View.VISIBLE : View.GONE);
+            views.setTextViewText(R.id.widget_empty, "Сегодня без уроков");
+            updateLessonRows(views, state.lessons, state.focusLessonNumber);
+        }
+        if (small && android.os.Build.VERSION.SDK_INT >= 31) {
+            boolean strip = size == Size.STRIP;
+            int top = dp(context, strip ? 8 : 4);
+            int side = dp(context, strip ? 14 : 12);
+            views.setViewPadding(R.id.widget_root, side, top, side, top);
+            views.setViewLayoutWidth(R.id.widget_icon, strip ? 32 : 21, TypedValue.COMPLEX_UNIT_DIP);
+            views.setViewLayoutHeight(R.id.widget_title, strip ? 18 : 14, TypedValue.COMPLEX_UNIT_DIP);
+            views.setTextViewTextSize(R.id.widget_subtitle, TypedValue.COMPLEX_UNIT_SP, strip ? 10 : 8);
+        }
+        if (wide && android.os.Build.VERSION.SDK_INT >= 31) {
+            // Android may reapply the same layout ID after a resize. Set both sets of dimensions.
+            boolean large = size == Size.LARGE;
+            views.setTextViewTextSize(R.id.widget_header_label, TypedValue.COMPLEX_UNIT_SP, large ? 16 : 13);
+            views.setTextViewTextSize(R.id.widget_day, TypedValue.COMPLEX_UNIT_SP, large ? 12 : 10);
+            views.setTextViewTextSize(R.id.widget_status_label, TypedValue.COMPLEX_UNIT_SP, large ? 12 : 10);
+            views.setTextViewTextSize(R.id.widget_subtitle, TypedValue.COMPLEX_UNIT_SP, large ? 12 : 10);
+            views.setViewLayoutHeight(R.id.widget_next, large ? 17 : 12, TypedValue.COMPLEX_UNIT_DIP);
+            int side = dp(context, large ? 10 : 6);
+            views.setViewPadding(R.id.widget_event, side, dp(context, large ? 7 : 5), side, dp(context, large ? 12 : 8));
+            views.setViewLayoutHeight(R.id.widget_title, large ? 30 : 22, TypedValue.COMPLEX_UNIT_DIP);
+            views.setViewLayoutHeight(R.id.widget_countdown, large ? 33 : 24, TypedValue.COMPLEX_UNIT_DIP);
+            for (int i = 0; i < ROW_IDS.length; i++) {
+                views.setViewLayoutWidth(ICON_IDS[i], large ? 25 : 19, TypedValue.COMPLEX_UNIT_DIP);
+                views.setTextViewTextSize(TIME_IDS[i], TypedValue.COMPLEX_UNIT_SP, large ? 11 : 10);
+            }
+        }
 
         Intent open = new Intent(context, MainActivity.class);
         PendingIntent pending = PendingIntent.getActivity(context, id, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         views.setOnClickPendingIntent(R.id.widget_root, pending);
         return views;
+    }
+
+    private static int dp(Context context, int value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 
     private static PendingIntent refreshIntent(Context context, int flags) {
@@ -232,33 +326,35 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         int eveningEnd = day == Calendar.FRIDAY ? 18 * 60 : 17 * 60;
 
         if (day == Calendar.SUNDAY && !morningOn && !eveningOn) {
-            state.status = "ВОСКРЕСЕНЬЕ";
+            state.status = "Выходной";
             state.title = "День отдыха";
             state.detail = "Без школы и тренировок";
-            state.next = "ДАЛЬШЕ · Новый учебный день";
+            state.next = "Новый учебный день";
             return state;
         }
 
         // The morning training is the first event of every school day; it must
         // appear before the first lesson in both the widget and the app screen.
         if (morningOn && nowSeconds < 7 * 3600) {
-            state.status = "ДАЛЬШЕ · УТРЕННЯЯ ТРЕНИРОВКА";
+            state.status = "Утром";
+            state.icon = R.drawable.ic_widget_training;
             state.title = "Тренировка";
             state.detail = "07:00–09:00";
             state.countdownSeconds = 7 * 3600L - nowSeconds;
             state.countdownPrefix = "Через";
-            state.next = lessons.isEmpty() ? (eveningOn ? "ДАЛЬШЕ · Тренировка · " + ScheduleData.format(eveningStart) : "ДАЛЬШЕ · Свободное время")
-                    : "ДАЛЬШЕ · Школа · " + ScheduleData.format(lessons.get(0).start);
+            state.next = lessons.isEmpty() ? (eveningOn ? "Тренировка · " + ScheduleData.format(eveningStart) : "Свободное время")
+                    : "Школа · " + ScheduleData.format(lessons.get(0).start);
             return state;
         }
 
         if (morningOn && nowSeconds >= 7 * 3600 && nowSeconds < 9 * 3600) {
-            state.status = "СЕЙЧАС · ТРЕНИРОВКА";
+            state.status = "Сейчас";
+            state.icon = R.drawable.ic_widget_training;
             state.title = "Утренняя тренировка";
             state.detail = "07:00–09:00";
             state.countdownSeconds = 9 * 3600L - nowSeconds;
             state.countdownPrefix = "До конца";
-            state.next = lessons.isEmpty() ? (eveningOn ? "ДАЛЬШЕ · Тренировка · " + ScheduleData.format(eveningStart) : "ДАЛЬШЕ · Отдых") : "ДАЛЬШЕ · Школа · 09:25";
+            state.next = lessons.isEmpty() ? (eveningOn ? "Тренировка · " + ScheduleData.format(eveningStart) : "Отдых") : "Школа · 09:25";
             return state;
         }
 
@@ -276,68 +372,95 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         }
 
         if (current != null) {
-            state.status = "СЕЙЧАС · УРОК " + current.number;
+            state.status = "Сейчас · " + current.number + "-й урок";
             state.title = widgetSubject(current.subject);
-            state.detail = "Урок " + current.number + " · " + current.time();
+            state.detail = current.time();
+            state.icon = subjectIcon(state.title);
             state.countdownSeconds = current.end * 60L - nowSeconds;
             state.countdownPrefix = "До звонка";
             state.focusLessonNumber = current.number;
             if (upcoming != null) {
-                state.next = "ДАЛЬШЕ · " + widgetSubject(upcoming.subject)
+                state.next = widgetSubject(upcoming.subject)
                         + " · " + ScheduleData.format(upcoming.start);
             } else {
-                state.next = eveningOn ? "ДАЛЬШЕ · Тренировка · " + ScheduleData.format(eveningStart)
-                        : "ДАЛЬШЕ · Домашние задания";
+                state.next = eveningOn ? "Тренировка · " + ScheduleData.format(eveningStart)
+                        : "Домашние задания";
             }
             return state;
         }
 
         if (upcoming != null) {
-            state.status = "СЛЕДУЮЩИЙ УРОК · №" + upcoming.number;
+            state.upcoming = true;
+            state.status = "Далее · " + upcoming.number + "-й урок";
             state.title = widgetSubject(upcoming.subject);
-            state.detail = "Урок " + upcoming.number + " · " + upcoming.time();
+            state.detail = upcoming.time();
+            state.icon = subjectIcon(state.title);
             state.countdownSeconds = upcoming.start * 60L - nowSeconds;
             state.countdownPrefix = "Через";
             state.focusLessonNumber = upcoming.number;
             if (afterUpcoming != null) {
-                state.next = "ДАЛЬШЕ · " + widgetSubject(afterUpcoming.subject)
+                state.next = widgetSubject(afterUpcoming.subject)
                         + " · " + ScheduleData.format(afterUpcoming.start);
             } else {
-                state.next = eveningOn ? "ПОСЛЕ · Тренировка · " + ScheduleData.format(eveningStart)
-                        : "ПОСЛЕ · Свободное время";
+                state.next = eveningOn ? "Тренировка · " + ScheduleData.format(eveningStart)
+                        : "Свободное время";
             }
             return state;
         }
 
         if (eveningOn && nowSeconds >= eveningStart * 60L && nowSeconds < eveningEnd * 60L) {
-            state.status = "СЕЙЧАС · ТРЕНИРОВКА";
+            state.status = "Сейчас";
+            state.icon = R.drawable.ic_widget_training;
             state.title = "Вечерняя тренировка";
             state.detail = ScheduleData.format(eveningStart) + "–" + ScheduleData.format(eveningEnd);
             state.countdownSeconds = eveningEnd * 60L - nowSeconds;
             state.countdownPrefix = "До конца";
-            state.next = "ДАЛЬШЕ · Отдых и восстановление";
+            state.next = "Отдых";
             return state;
         }
 
         if (eveningOn && nowSeconds < eveningStart * 60L) {
-            state.status = lessons.isEmpty() ? "ДАЛЬШЕ · ТРЕНИРОВКА" : "ПОСЛЕ УРОКОВ";
+            state.status = lessons.isEmpty() ? "Вечером" : "После уроков";
+            state.icon = R.drawable.ic_widget_training;
             state.title = "Вечерняя тренировка";
             state.detail = ScheduleData.format(eveningStart) + "–" + ScheduleData.format(eveningEnd);
             state.countdownSeconds = eveningStart * 60L - nowSeconds;
-            state.countdownPrefix = "До тренировки";
-            state.next = "ПОСЛЕ · Отдых";
+            state.countdownPrefix = "Через";
+            state.next = "Отдых";
             return state;
         }
 
-        state.status = lessons.isEmpty() ? "СВОБОДНЫЙ ДЕНЬ" : "УРОКИ ЗАКОНЧИЛИСЬ";
+        state.status = lessons.isEmpty() ? "Сегодня" : "После уроков";
         state.title = lessons.isEmpty() ? "Свободный день" : "Свободное время";
         state.detail = AppStore.getDayModeLabel(context, date);
         if (state.detail == null || state.detail.isEmpty()) {
             state.detail = lessons.isEmpty() ? "Сегодня нет школьных занятий"
                     : "Школьная часть дня завершена";
         }
-        state.next = "ДАЛЬШЕ · Домашние задания / отдых";
+        state.next = "Задания и отдых";
         return state;
+    }
+
+    static int subjectIcon(String subject) {
+        switch (widgetSubject(subject).trim().toLowerCase(Locale.ROOT)) {
+            case "история": return R.drawable.ic_widget_history;
+            case "русский язык": return R.drawable.ic_widget_russian;
+            case "обзор": return R.drawable.ic_widget_review;
+            case "физика": return R.drawable.ic_widget_physics;
+            case "химия": return R.drawable.ic_widget_chemistry;
+            case "английский":
+            case "английский язык": return R.drawable.ic_widget_english;
+            case "литература": return R.drawable.ic_widget_literature;
+            case "геометрия": return R.drawable.ic_widget_geometry;
+            case "география": return R.drawable.ic_widget_geography;
+            case "алгебра": return R.drawable.ic_widget_algebra;
+            case "информатика": return R.drawable.ic_widget_informatics;
+            case "биология": return R.drawable.ic_widget_biology;
+            case "статистика": return R.drawable.ic_widget_statistics;
+            case "общество":
+            case "обществознание": return R.drawable.ic_widget_society;
+            default: return R.drawable.ic_widget_lesson;
+        }
     }
 
     private static String widgetSubject(String subject) {
@@ -352,9 +475,10 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
                 ScheduleData.Lesson lesson = lessons.get(i);
                 boolean focus = lesson.number == focusLessonNumber;
                 views.setViewVisibility(ROW_IDS[i], View.VISIBLE);
+                views.setImageViewResource(ICON_IDS[i], subjectIcon(lesson.subject));
                 views.setTextViewText(TIME_IDS[i], ScheduleData.format(lesson.start));
                 views.setTextViewText(SUBJECT_IDS[i], widgetSubject(lesson.subject));
-                views.setTextColor(TIME_IDS[i], focus ? 0xFF39CD72 : 0xFF969A9E);
+                views.setTextColor(TIME_IDS[i], focus ? 0xFF92F2CE : 0xFFB6C0D0);
                 views.setTextColor(SUBJECT_IDS[i], focus ? 0xFFFFFFFF : 0xFFECEDEE);
                 views.setInt(ROW_IDS[i], "setBackgroundResource",
                         focus ? R.drawable.widget_row_active : R.drawable.widget_row_default);

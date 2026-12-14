@@ -68,7 +68,7 @@ jobs:
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           "$tools" verify --verbose GlassTimetable-preview.apk
           "$(dirname "$tools")/aapt" dump badging GlassTimetable-preview.apk > preview-badging.txt
-          grep -F "package: name='com.glasstimetable.app.preview'" preview-badging.txt
+          grep -F "package: name='com.glasstimetable.app.preview.v14'" preview-badging.txt
           grep -F "provides-component:'app-widget'" preview-badging.txt
 
       - name: Upload Preview APK

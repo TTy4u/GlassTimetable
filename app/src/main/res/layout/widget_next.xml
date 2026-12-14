@@ -1,0 +1,23 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:layout_marginTop="3dp"
+    android:orientation="horizontal">
+    <ImageView
+        android:layout_width="11dp"
+        android:layout_height="11dp"
+        android:layout_marginEnd="3dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_widget_arrow" />
+    <TextView
+        android:id="@+id/widget_next"
+        style="@style/WidgetText.Secondary"
+        android:layout_width="wrap_content"
+        android:layout_height="12dp"
+        android:gravity="center_vertical"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="8sp"
+        android:autoSizeMaxTextSize="11sp"
+        android:text="@string/widget_next_example" />
+</LinearLayout>
