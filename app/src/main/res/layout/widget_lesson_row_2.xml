@@ -1,0 +1,26 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_lesson_row_2"
+    android:layout_width="match_parent"
+    android:layout_height="18dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="4dp"
+    android:paddingEnd="4dp">
+    <TextView
+        android:id="@+id/widget_lesson_time_2"
+        android:layout_width="43dp"
+        android:layout_height="wrap_content"
+        android:text="09:25"
+        android:textColor="#969A9E"
+        android:textSize="9sp" />
+    <TextView
+        android:id="@+id/widget_lesson_subject_2"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:text="Русский язык"
+        android:textColor="#ECEDEE"
+        android:textSize="10sp" />
+</LinearLayout>

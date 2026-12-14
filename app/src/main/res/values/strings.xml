@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Glass Timetable</string>
+    <string name="widget_description">Расписание на сегодня и ближайший урок</string>
+</resources>
